@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Hiragana ↔ Romaji Quiz (50 Qs, dakuten/handakuten included)</title>
+<style>
+  body {
+    font-family: "Hiragino Kaku Gothic Pro", "Meiryo", sans-serif;
+    background-color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px;
+    color: #333;
+    text-align: center;
+  }
+  h1 {
+    color: #b23b3b;
+    font-size: 2em;
+    margin-bottom: 20px;
+  }
+  #quiz-container {
+    background-color: white;
+    border-radius: 15px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    padding: 30px;
+    width: 90%;
+    max-width: 600px;
+  }
+  .question {
+    font-size: 3em;
+    margin-bottom: 25px;
+  }
+  .option {
+    display: block;
+    background-color: #ffeaea;
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 1.3em;
+    width: 100%;
+    max-width: 300px;
+    margin: 10px auto;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.12s;
+  }
+  .option:hover { background-color: #f7b6b6; transform: translateY(-2px); }
+  #message { margin-top: 20px; font-weight: bold; font-size: 1.2em; }
+  #next {
+    display: none;
+    margin-top: 25px;
+    background-color: #b23b3b;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-size: 1.1em;
+    cursor: pointer;
+  }
+  #next:hover { background-color: #a03030; }
+  /* GIF & animations */
+  #gif-result { margin-top: 20px; width: 250px; display: none; }
+  .gif-bounce { animation: bounce 1s ease infinite; }
+  @keyframes bounce { 0% { transform: translateY(0); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0); } }
+  .gif-fade { animation: fadein 1.3s ease forwards; }
+  @keyframes fadein { 0% { opacity: 0; transform: scale(0.9); } 100% { opacity: 1; transform: scale(1); } }
+  .gif-pulse { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  /* small helper for result bold */
+  .bold { font-weight: 700; }
+</style>
+</head>
+<body>
+
+<h1>Hiragana ↔ Romaji Quiz</h1>
+
+<div id="quiz-container">
+  <div id="question-number"></div>
+  <div class="question" id="question"></div>
+  <div id="options"></div>
+  <div id="message"></div>
+  <button id="next">Next</button>
+  <img id="gif-result" alt="result gif">
+</div>
+
+<script>
+/* ---------- GIF assets (your original links) ---------- */
+const gifSad = "https://raw.githubusercontent.com/k58835032-notbot/hiragana-lesson-3-reading/main/sad%20(1).gif";
+const gifMiddle = "https://raw.githubusercontent.com/k58835032-notbot/hiragana-lesson-3-reading/9dfe4e3c0835a43c673a94f82005d873295632c4/peach-goma.gif";
+const gifHappy = "https://raw.githubusercontent.com/k58835032-notbot/hiragana-lesson-3-reading/aa252ee2e91e02c223f7e9151aa64f9abe7700e4/peach-goma-peach-and-goma.gif";
+
+/* ---------- Full base questions (including ぱ and ば rows) ---------- */
+const baseQuestions = [
+  // あ-row
+  {h:"あ", r:"a"},{h:"い", r:"i"},{h:"う", r:"u"},{h:"え", r:"e"},{h:"お", r:"o"},
+  // か-row
+  {h:"か", r:"ka"},{h:"き", r:"ki"},{h:"く", r:"ku"},{h:"け", r:"ke"},{h:"こ", r:"ko"},
+  // が-row (dakuten)
+  {h:"が", r:"ga"},{h:"ぎ", r:"gi"},{h:"ぐ", r:"gu"},{h:"げ", r:"ge"},{h:"ご", r:"go"},
+  // さ-row
+  {h:"さ", r:"sa"},{h:"し", r:"shi"},{h:"す", r:"su"},{h:"せ", r:"se"},{h:"そ", r:"so"},
+  // ざ-row (dakuten)
+  {h:"ざ", r:"za"},{h:"じ", r:"ji"},{h:"ず", r:"zu"},{h:"ぜ", r:"ze"},{h:"ぞ", r:"zo"},
+  // た-row
+  {h:"た", r:"ta"},{h:"ち", r:"chi"},{h:"つ", r:"tsu"},{h:"て", r:"te"},{h:"と", r:"to"},
+  // だ-row (dakuten)
+  {h:"だ", r:"da"},{h:"ぢ", r:"ji"},{h:"づ", r:"zu"},{h:"で", r:"de"},{h:"ど", r:"do"},
+  // な-row
+  {h:"な", r:"na"},{h:"に", r:"ni"},{h:"ぬ", r:"nu"},{h:"ね", r:"ne"},{h:"の", r:"no"},
+  // は-row (mandatory)
+  {h:"は", r:"ha"},{h:"ひ", r:"hi"},{h:"ふ", r:"fu"},{h:"へ", r:"he"},{h:"ほ", r:"ho"},
+  // ば-row (dakuten, mandatory)
+  {h:"ば", r:"ba"},{h:"び", r:"bi"},{h:"ぶ", r:"bu"},{h:"べ", r:"be"},{h:"ぼ", r:"bo"},
+  // ぱ-row (handakuten, mandatory)
+  {h:"ぱ", r:"pa"},{h:"ぴ", r:"pi"},{h:"ぷ", r:"pu"},{h:"ぺ", r:"pe"},{h:"ぽ", r:"po"},
+  // ま-row
+  {h:"ま", r:"ma"},{h:"み", r:"mi"},{h:"む", r:"mu"},{h:"め", r:"me"},{h:"も", r:"mo"},
+  // や-row
+  {h:"や", r:"ya"},{h:"ゆ", r:"yu"},{h:"よ", r:"yo"},
+  // ら-row
+  {h:"ら", r:"ra"},{h:"り", r:"ri"},{h:"る", r:"ru"},{h:"れ", r:"re"},{h:"ろ", r:"ro"},
+  // わ-row & ん
+  {h:"わ", r:"wa"},{h:"を", r:"wo"},{h:"ん", r:"n"}
+];
+
+/* ---------- Helper sets ---------- */
+// voiced/handakuten characters: ガ・ザ・ダ・バ rows + パ row included as handakuten
+const voicedCharsSet = new Set([
+  "が","ぎ","ぐ","げ","ご",
+  "ざ","じ","ず","ぜ","ぞ",
+  "だ","ぢ","づ","で","ど",
+  "ば","び","ぶ","べ","ぼ",
+  "ぱ","ぴ","ぷ","ぺ","ぽ"
+]);
+
+// mandatory set: は-row + ば-row + ぱ-row (15 chars)
+const mandatorySet = new Set([
+  "は","ひ","ふ","へ","ほ",
+  "ば","び","ぶ","べ","ぼ",
+  "ぱ","ぴ","ぷ","ぺ","ぽ"
+]);
+
+/* ---------- Build question pool ---------- */
+/* We must produce 50 questions total.
+   - Include all 15 mandatory characters at least once.
+   - Ensure at least 25 questions use dakuten/handakuten characters.
+   - The rest are randomly pulled from baseQuestions.
+   - Questions can repeat characters (that's fine).
+*/
+
+function shuffle(arr) { return arr.slice().sort(()=>Math.random()-0.5); }
+function pickRandom(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+function pickRandomN(arr, n) {
+  const out = [];
+  for (let i=0;i<n;i++) out.push(pickRandom(arr));
+  return out;
+}
+
+// group arrays for selection
+const voicedArray = baseQuestions.filter(q => voicedCharsSet.has(q.h));
+const allArray = baseQuestions.slice();
+
+// Start with mandatory characters (ensures each of those appears once)
+let questionPool = baseQuestions.filter(q => mandatorySet.has(q.h)).map(q => ({...q}));
+
+// Count voiced already in pool
+let voicedCount = questionPool.filter(q => voicedCharsSet.has(q.h)).length;
+
+// Add voiced questions until we reach at least 25 voiced entries (allow repeats)
+while (voicedCount < 25) {
+  const pick = pickRandom(voicedArray);
+  questionPool.push({...pick});
+  voicedCount++;
+}
+
+// Now fill to 50 with random picks from allArray
+while (questionPool.length < 50) {
+  questionPool.push({...pickRandom(allArray)});
+}
+
+// Randomize question order
+questionPool = shuffle(questionPool);
+
+// Assign random direction for each question (toRomaji | toHiragana)
+questionPool = questionPool.map(q => ({...q, direction: Math.random() < 0.5 ? "toRomaji" : "toHiragana"}));
+
+/* ---------- Quiz state ---------- */
+let current = 0;
+let score = 0;
+
+/* ---------- DOM ---------- */
+const questionEl = document.getElementById("question");
+const optionsEl = document.getElementById("options");
+const messageEl = document.getElementById("message");
+const nextBtn = document.getElementById("next");
+const qNumEl = document.getElementById("question-number");
+const gifEl = document.getElementById("gif-result");
+
+/* ---------- Functions to show questions ---------- */
+function showQuestion() {
+  messageEl.textContent = "";
+  gifEl.style.display = "none";
+  gifEl.className = "";
+  nextBtn.style.display = "none";
+  optionsEl.innerHTML = "";
+
+  const q = questionPool[current];
+  qNumEl.textContent = `Question ${current + 1} / ${questionPool.length}`;
+
+  let displayText, correct, allOpts;
+  if (q.direction === "toRomaji") {
+    // show hiragana, ask romaji
+    displayText = q.h;
+    correct = q.r;
+    allOpts = baseQuestions.map(x => x.r);
+  } else {
+    // show romaji, ask hiragana
+    displayText = q.r;
+    correct = q.h;
+    allOpts = baseQuestions.map(x => x.h);
+  }
+
+  // Render the main question
+  questionEl.textContent = displayText;
+
+  // Build options: 1 correct + 3 wrong
+  const wrong = shuffle(allOpts.filter(o => o !== correct)).slice(0, 3);
+  const options = shuffle([correct, ...wrong]);
+
+  options.forEach(opt => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "option";
+    btn.textContent = opt;
+    btn.onclick = () => checkAnswer(opt, correct);
+    optionsEl.appendChild(btn);
+  });
+}
+
+/* ---------- Answer checking ---------- */
+function checkAnswer(choice, correct) {
+  // disable all option buttons
+  document.querySelectorAll(".option").forEach(b => b.disabled = true);
+
+  if (choice === correct) {
+    score++;
+    messageEl.textContent = "✅ Correct!";
+    messageEl.style.color = "#228b22";
+  } else {
+    messageEl.textContent = `❌ Wrong! Correct answer: ${correct}`;
+    messageEl.style.color = "#b23b3b";
+  }
+
+  nextBtn.style.display = "inline-block";
+}
+
+/* ---------- Next handling ---------- */
+nextBtn.onclick = () => {
+  current++;
+  if (current < questionPool.length) {
+    showQuestion();
+  } else {
+    showResults();
+  }
+};
+
+/* ---------- Results ---------- */
+function showResults() {
+  questionEl.textContent = "🎉 Finished!";
+  optionsEl.innerHTML = "";
+  qNumEl.textContent = "";
+  nextBtn.style.display = "none";
+  messageEl.innerHTML = `Quiz complete! Score: <span class="bold">${score}</span> / <span class="bold">${questionPool.length}</span>`;
+
+  // show GIF based on score
+  gifEl.style.display = "block";
+  if (score < 15) {
+    gifEl.src = gifSad;
+    gifEl.className = "gif-fade";
+  } else if (score <= 44) {
+    gifEl.src = gifMiddle;
+    gifEl.className = "gif-pulse";
+  } else {
+    gifEl.src = gifHappy;
+    gifEl.className = "gif-bounce";
+  }
+}
+
+/* ---------- Start ---------- */
+showQuestion();
+</script>
+
+</body>
+</html>
